@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCL-Agent | Superagent TIA Portal Pompage</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons@latest/tabler-icons.min.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --blue-50: #E6F1FB; --blue-200: #85B7EB; --blue-400: #378ADD; --blue-800: #0C447C;
+      --teal-50: #E1F5EE; --teal-400: #1D9E75; --teal-800: #085041;
+      --amber-50: #FAEEDA; --amber-400: #BA7517; --amber-800: #633806;
+      --gray-50: #F1EFE8; --gray-200: #B4B2A9; --gray-600: #5F5E5A;
+      --coral-50: #FAECE7; --coral-400: #D85A30; --coral-800: #712B13;
+      --green-400: #31C784; --green-50: #E1F8EA;
+      --red-400: #F03E3E; --red-50: #FFE1E1;
+      
+      --color-background-primary: #FFFFFF;
+      --color-background-secondary: #F9F9F7;
+      --color-text-primary: #2C2C2C;
+      --color-text-secondary: #7A7A7A;
+      --color-border-tertiary: #E0DDD6;
+      --color-border-secondary: #D8D5CE;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'Fira Code', 'Courier New', monospace;
+      --border-radius-md: 6px;
+      --border-radius-lg: 8px;
+    }
+    
+    :root[data-theme="dark"] {
+      --color-background-primary: #1e1e1e;
+      --color-background-secondary: #2d2d2d;
+      --color-text-primary: #e0e0e0;
+      --color-text-secondary: #a0a0a0;
+      --color-border-tertiary: #3d3d3d;
+      --color-border-secondary: #4d4d4d;
+      --blue-50: #0F2847;
+      --teal-50: #0C3D2B;
+      --amber-50: #3D2811;
+      --coral-50: #4D1C0E;
+      --gray-50: #3A3A3A;
+    }
+    
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      transition: background 0.3s, color 0.3s;
+    }
+    
+    #app { display: flex; flex-direction: column; gap: 0; min-height: 100vh; }
+
+    /* ===== TOPBAR ===== */
+    .topbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 0.5px solid var(--color-border-tertiary);
+      background: var(--color-background-primary);
+    }
+    .logo-badge {
+      background: var(--blue-400); color: #fff;
+      font-size: 11px; font-weight: 500; padding: 3px 8px;
+      border-radius: 4px; letter-spacing: 0.5px;
+    }
+    .agent-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+    .agent-sub { font-size: 12px; color: var(--color-text-secondary); }
+    .topbar-spacer { flex: 1; }
+    .status-indicator {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--color-text-secondary);
+      padding: 4px 10px;
+      background: var(--color-background-secondary);
+      border-radius: 4px;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #1D9E75; animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    .topbar-actions {
+      display: flex; gap: 8px; align-items: center;
+    }
+    .icon-btn {
+      background: transparent; border: none; cursor: pointer;
+      color: var(--color-text-secondary); font-size: 16px;
+      padding: 6px 8px; border-radius: 4px; transition: all 0.2s;
+    }
+    .icon-btn:hover {
+      background: var(--color-background-secondary);
+      color: var(--color-text-primary);
+    }
+
+    .layout { display: flex; flex: 1; min-height: 540px; }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar {
+      width: 200px; min-width: 200px;
+      border-right: 0.5px solid var(--color-border-tertiary);
+      background: var(--color-background-secondary);
+      display: flex; flex-direction: column; gap: 0;
+      padding: 12px 0; overflow-y: auto;
+    }
+    .sidebar-section {
+      font-size: 10px; font-weight: 500; color: var(--color-text-secondary);
+      padding: 4px 14px 2px; letter-spacing: 0.8px; text-transform: uppercase;
+    }
+    .sidebar-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 14px; cursor: pointer; font-size: 13px;
+      color: var(--color-text-secondary); transition: background .15s;
+      border-left: 2px solid transparent; outline: none;
+    }
+    .sidebar-item:hover, .sidebar-item:focus {
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+    }
+    .sidebar-item.active {
+      background: var(--color-background-primary);
+      color: var(--blue-800); font-weight: 500;
+      border-left-color: var(--blue-400);
+    }
+    .sidebar-item i { font-size: 15px; }
+
+    /* ===== MAIN AREA ===== */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ===== TABS ===== */
+    .tabs {
+      display: flex; gap: 0; border-bottom: 0.5px solid var(--color-border-tertiary);
+      background: var(--color-background-primary); padding: 0 16px;
+    }
+    .tab {
+      font-size: 12px; padding: 9px 14px; cursor: pointer;
+      color: var(--color-text-secondary); border-bottom: 2px solid transparent;
+      transition: all .15s; outline: none;
+    }
+    .tab.active {
+      color: var(--blue-400); border-bottom-color: var(--blue-400);
+      font-weight: 500;
+    }
+    .tab:hover:not(.active) { color: var(--color-text-primary); }
+
+    /* ===== PANELS ===== */
+    .panel { display: none; flex: 1; flex-direction: column; overflow: auto; }
+    .panel.active { display: flex; }
+
+    /* ===== CHAT PANEL ===== */
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg { display: flex; gap: 10px; margin-bottom: 4px; }
+    .msg.user { flex-direction: row-reverse; }
+    .msg-avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 500; flex-shrink: 0;
+    }
+    .msg-avatar.agent {
+      background: var(--blue-50); color: var(--blue-800);
+      border: 0.5px solid var(--blue-200);
+    }
+    .msg-avatar.user {
+      background: var(--teal-50); color: var(--teal-800);
+      border: 0.5px solid var(--teal-400);
+    }
+    .msg-content {
+      max-width: 80%; display: flex; flex-direction: column;
+    }
+    .msg.user .msg-content { align-items: flex-end; }
+    .msg-bubble {
+      padding: 8px 12px; border-radius: var(--border-radius-md);
+      font-size: 13px; line-height: 1.55;
+      border: 0.5px solid var(--color-border-tertiary);
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      position: relative; word-wrap: break-word;
+    }
+    .msg.user .msg-bubble {
+      background: var(--blue-50);
+      border-color: var(--blue-200);
+    }
+    .msg-bubble pre {
+      background: var(--color-background-secondary);
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: 4px; padding: 8px; margin-top: 6px;
+      font-size: 11px; line-height: 1.5;
+      font-family: var(--font-mono);
+      overflow-x: auto; color: var(--color-text-primary);
+      position: relative;
+    }
+    .code-actions {
+      display: flex; gap: 6px; margin-top: 8px;
+    }
+    .copy-btn, .download-btn {
+      font-size: 11px; padding: 4px 8px; border-radius: 3px;
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-secondary);
+      color: var(--color-text-secondary); cursor: pointer;
+      transition: all 0.2s; display: flex; align-items: center; gap: 4px;
+    }
+    .copy-btn:hover, .download-btn:hover {
+      background: var(--blue-400); color: white;
+      border-color: var(--blue-400);
+    }
+    .msg-meta {
+      font-size: 10px; color: var(--color-text-secondary);
+      margin-top: 4px;
+    }
+    .badge-tag {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 10px; padding: 2px 6px; border-radius: 3px;
+      background: var(--blue-50); color: var(--blue-800);
+      border: 0.5px solid var(--blue-200); margin: 2px 2px 0 0;
+    }
+    
+    .typing-indicator .msg-bubble {
+      display: flex; gap: 4px; align-items: center;
+      padding: 10px 12px;
+    }
+    .typing-indicator .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--color-text-secondary);
+      animation: blink 1.4s infinite;
+    }
+    .typing-indicator .dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink {
+      0%, 60%, 100% { opacity: 0.3; }
+      30% { opacity: 1; }
+    }
+
+    .loading-indicator {
+      display: none; align-items: center; gap: 8px;
+      padding: 10px 12px; background: var(--blue-50);
+      border-left: 3px solid var(--blue-400);
+      margin: 8px 16px; border-radius: 4px; color: var(--blue-800);
+      font-size: 12px;
+    }
+    .loading-indicator.show { display: flex; }
+    .spinner {
+      width: 14px; height: 14px; border: 2px solid var(--blue-200);
+      border-top-color: var(--blue-400); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== NOTIFICATIONS ===== */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      padding: 12px 16px; border-radius: 6px;
+      background: var(--color-background-secondary);
+      color: var(--color-text-primary);
+      border-left: 3px solid var(--blue-400);
+      font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      transform: translateX(400px); transition: transform 0.3s;
+      z-index: 10000;
+    }
+    .toast.show { transform: translateX(0); }
+    .toast.success { border-left-color: var(--green-400); }
+    .toast.error { border-left-color: var(--red-400); }
+    .toast.warning { border-left-color: var(--amber-400); }
+
+    /* ===== INPUT AREA ===== */
+    .chat-input-area {
+      border-top: 0.5px solid var(--color-border-tertiary);
+      padding: 10px 16px; background: var(--color-background-primary);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .quick-prompts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .qp-btn {
+      font-size: 11px; padding: 4px 10px; border-radius: 20px;
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-secondary);
+      color: var(--color-text-secondary); cursor: pointer;
+      transition: all .15s; outline: none;
+    }
+    .qp-btn:hover {
+      background: var(--blue-50);
+      border-color: var(--blue-200);
+      color: var(--blue-800);
+    }
+    .input-row {
+      display: flex; gap: 8px; align-items: flex-end;
+    }
+    .chat-textarea {
+      flex: 1; padding: 8px 12px; font-size: 13px; resize: none;
+      min-height: 36px; max-height: 100px; border-radius: var(--border-radius-md);
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      font-family: inherit; line-height: 1.4; outline: none;
+    }
+    .chat-textarea:focus {
+      border-color: var(--blue-400);
+      box-shadow: 0 0 0 2px var(--blue-50);
+    }
+    .send-btn {
+      padding: 8px 14px; background: var(--blue-400); color: #fff;
+      border: none; border-radius: var(--border-radius-md); cursor: pointer;
+      font-size: 13px; font-weight: 500; transition: opacity .15s;
+      display: flex; align-items: center; gap: 6px; outline: none;
+    }
+    .send-btn:hover { opacity: 0.88; }
+    .send-btn:disabled {
+      opacity: 0.5; cursor: not-allowed;
+    }
+
+    /* ===== TEMPLATES PANEL ===== */
+    .templates-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 10px; padding: 16px;
+    }
+    .tpl-card {
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      padding: 12px 14px; cursor: pointer;
+      background: var(--color-background-primary);
+      transition: all .15s; position: relative; outline: none;
+    }
+    .tpl-card:hover {
+      border-color: var(--blue-400);
+      box-shadow: 0 2px 8px rgba(55, 138, 221, 0.1);
+    }
+    .tpl-card.favorite {
+      border-color: var(--amber-400);
+      background: var(--amber-50);
+    }
+    .fav-star {
+      position: absolute; top: 8px; right: 8px;
+      color: var(--amber-800); font-size: 16px;
+    }
+    .tpl-icon { font-size: 20px; margin-bottom: 6px; color: var(--blue-400); }
+    .tpl-name {
+      font-size: 13px; font-weight: 500; color: var(--color-text-primary);
+      margin-bottom: 2px;
+    }
+    .tpl-desc {
+      font-size: 11px; color: var(--color-text-secondary);
+      line-height: 1.4;
+    }
+    .tpl-tags {
+      display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px;
+    }
+    .tpl-tag {
+      font-size: 10px; padding: 2px 6px; border-radius: 3px;
+      background: var(--teal-50); color: var(--teal-800);
+      border: 0.5px solid var(--teal-400);
+    }
+    .tpl-actions {
+      display: flex; gap: 6px; margin-top: 8px;
+    }
+    .tpl-action-btn {
+      font-size: 10px; padding: 3px 8px; border-radius: 3px;
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-secondary);
+      color: var(--color-text-secondary); cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tpl-action-btn:hover {
+      background: var(--teal-50); border-color: var(--teal-400);
+      color: var(--teal-800);
+    }
+
+    /* ===== MODULES PANEL ===== */
+    .modules-list {
+      display: flex; flex-direction: column; gap: 8px; padding: 16px;
+    }
+    .mod-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: var(--border-radius-md);
+      border: 0.5px solid var(--color-border-tertiary);
+      background: var(--color-background-primary);
+    }
+    .mod-icon {
+      font-size: 18px; width: 32px; height: 32px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .mod-icon.blue { background: var(--blue-50); color: var(--blue-800); }
+    .mod-icon.teal { background: var(--teal-50); color: var(--teal-800); }
+    .mod-icon.amber { background: var(--amber-50); color: var(--amber-800); }
+    .mod-icon.coral { background: var(--coral-50); color: var(--coral-800); }
+    .mod-name {
+      font-size: 13px; font-weight: 500; color: var(--color-text-primary);
+    }
+    .mod-desc { font-size: 11px; color: var(--color-text-secondary); }
+    .mod-info { flex: 1; }
+    .mod-status {
+      margin-left: auto; font-size: 10px; padding: 3px 8px;
+      border-radius: 3px; flex-shrink: 0; border: 0.5px solid;
+    }
+    .mod-status.active {
+      background: var(--green-50); color: var(--teal-800);
+      border-color: var(--green-400);
+    }
+    .mod-status.idle {
+      background: var(--gray-50); color: var(--gray-600);
+      border-color: var(--gray-200);
+    }
+
+    /* ===== CONFIG PANEL ===== */
+    .config-form {
+      padding: 16px; display: flex; flex-direction: column;
+      gap: 14px; max-width: 600px;
+    }
+    .config-section {
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .field-group {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .field-label {
+      font-size: 12px; font-weight: 500;
+      color: var(--color-text-secondary);
+    }
+    .field-input, .field-select {
+      padding: 7px 10px; font-size: 13px;
+      border-radius: var(--border-radius-md);
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      font-family: inherit; outline: none;
+    }
+    .field-input:focus, .field-select:focus {
+      border-color: var(--blue-400);
+      box-shadow: 0 0 0 2px var(--blue-50);
+    }
+    .config-section-title {
+      font-size: 13px; font-weight: 500;
+      color: var(--color-text-primary);
+      border-bottom: 0.5px solid var(--color-border-tertiary);
+      padding-bottom: 6px; margin-top: 8px;
+    }
+    .config-actions {
+      display: flex; gap: 8px; margin-top: 12px;
+    }
+    .save-btn, .export-btn, .import-btn {
+      padding: 8px 14px; border: none;
+      border-radius: var(--border-radius-md); cursor: pointer;
+      font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; gap: 6px;
+      transition: all 0.2s; outline: none;
+    }
+    .save-btn {
+      background: var(--teal-400); color: #fff;
+    }
+    .save-btn:hover { background: var(--teal-800); }
+    .export-btn {
+      background: var(--blue-50); color: var(--blue-800);
+      border: 0.5px solid var(--blue-200);
+    }
+    .export-btn:hover { background: var(--blue-200); }
+    .import-btn {
+      background: var(--amber-50); color: var(--amber-800);
+      border: 0.5px solid var(--amber-400);
+    }
+    .import-btn:hover { background: var(--amber-400); }
+
+    /* ===== HELP PANEL ===== */
+    .help-panel {
+      position: fixed; bottom: 80px; right: 20px;
+      width: 320px; background: var(--color-background-primary);
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      z-index: 1000;
+      display: flex; flex-direction: column;
+      max-height: 400px; overflow: hidden;
+      transform: translateY(380px); transition: transform 0.3s;
+    }
+    .help-panel.show { transform: translateY(0); }
+    .help-header {
+      display: flex; justify-content: space-between;
+      align-items: center; padding: 12px 14px;
+      border-bottom: 0.5px solid var(--color-border-tertiary);
+      font-weight: 500; font-size: 13px;
+    }
+    .help-close {
+      background: transparent; border: none; cursor: pointer;
+      font-size: 16px; color: var(--color-text-secondary);
+    }
+    .help-content {
+      overflow-y: auto; flex: 1; padding: 12px 14px;
+      font-size: 12px; line-height: 1.6;
+    }
+    .help-content h4 {
+      margin-top: 8px; margin-bottom: 4px;
+      color: var(--blue-800); font-size: 12px;
+    }
+    .help-content p {
+      margin-bottom: 6px; color: var(--color-text-secondary);
+    }
+    .help-content code {
+      background: var(--color-background-secondary);
+      padding: 2px 4px; border-radius: 3px;
+      font-family: var(--font-mono); font-size: 11px;
+    }
+    .help-content a {
+      color: var(--blue-400); text-decoration: none;
+    }
+    .help-content a:hover { text-decoration: underline; }
+
+    /* ===== VALIDATION ERRORS ===== */
+    .validation-panel {
+      position: fixed; bottom: 80px; left: 20px;
+      width: 320px; background: var(--color-background-primary);
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      z-index: 1000;
+      display: flex; flex-direction: column;
+      max-height: 300px; overflow: hidden;
+      transform: translateY(320px); transition: transform 0.3s;
+    }
+    .validation-panel.show { transform: translateY(0); }
+    .validation-header {
+      padding: 10px 14px; border-bottom: 0.5px solid var(--color-border-tertiary);
+      font-weight: 500; font-size: 12px; color: var(--color-text-primary);
+    }
+    .validation-list {
+      overflow-y: auto; flex: 1; padding: 8px;
+    }
+    .validation-item {
+      padding: 6px 8px; margin-bottom: 4px;
+      border-radius: 4px; font-size: 11px;
+      border-left: 3px solid;
+    }
+    .validation-item.error {
+      background: var(--red-50); color: var(--red-400);
+      border-color: var(--red-400);
+    }
+    .validation-item.warning {
+      background: var(--amber-50); color: var(--amber-800);
+      border-color: var(--amber-400);
+    }
+
+    /* ===== SNIPPETS PANEL ===== */
+    .snippets-panel {
+      position: fixed; bottom: 80px; left: 20px;
+      width: 280px; background: var(--color-background-primary);
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      z-index: 1000;
+      max-height: 320px; overflow: hidden;
+      transform: translateY(320px); transition: transform 0.3s;
+    }
+    .snippets-panel.show { transform: translateY(0); }
+    .snippets-header {
+      padding: 10px 14px; border-bottom: 0.5px solid var(--color-border-tertiary);
+      font-weight: 500; font-size: 12px;
+    }
+    .snippets-list {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 4px; padding: 8px; overflow-y: auto;
+    }
+    .snippet-btn {
+      padding: 6px; font-size: 10px; border-radius: 4px;
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-secondary);
+      cursor: pointer; transition: all 0.2s;
+      font-family: var(--font-mono);
+    }
+    .snippet-btn:hover {
+      background: var(--blue-50); border-color: var(--blue-200);
+      color: var(--blue-800);
+    }
+
+    /* ===== SR-ONLY (Accessibility) ===== */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px;
+      padding: 0; margin: -1px; overflow: hidden;
+      clip: rect(0,0,0,0); white-space: nowrap; border-width: 0;
+    }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: var(--color-border-tertiary);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--color-border-secondary);
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <div class="topbar">
+    <span class="logo-badge">SCL-AGENT</span>
+    <span class="agent-title">Superagent TIA Portal — Stations de pompage</span>
+    <span class="agent-sub">Mistral API · SCL S7-1200/1500</span>
+    <div class="topbar-spacer"></div>
+    <div class="status-indicator">
+      <span class="status-dot" title="Actif"></span>
+      <span id="apiStatus">API: Prêt</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" onclick="toggleDarkMode()" title="Mode sombre" aria-label="Basculer le mode sombre">
+        <i class="ti ti-moon" aria-hidden="true"></i>
+      </button>
+      <button class="icon-btn" onclick="toggleHelpPanel()" title="Aide" aria-label="Afficher l'aide contextuelle">
+        <i class="ti ti-help" aria-hidden="true"></i>
+      </button>
+      <button class="icon-btn" onclick="toggleSnippetsPanel()" title="Snippets SCL" aria-label="Afficher les snippets SCL">
+        <i class="ti ti-code" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-section">Navigation</div>
+      <div class="sidebar-item active" onclick="setView('chat', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setView('chat', this)">
+        <i class="ti ti-message-dots" aria-hidden="true"></i> Chat agent
+      </div>
+      <div class="sidebar-item" onclick="setView('templates', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setView('templates', this)">
+        <i class="ti ti-layout-grid" aria-hidden="true"></i> Templates SCL
+      </div>
+      <div class="sidebar-item" onclick="setView('modules', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setView('modules', this)">
+        <i class="ti ti-puzzle" aria-hidden="true"></i> Modules actifs
+      </div>
+      <div class="sidebar-item" onclick="setView('config', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setView('config', this)">
+        <i class="ti ti-settings" aria-hidden="true"></i> Configuration
+      </div>
+
+      <div class="sidebar-section" style="margin-top:12px">Contexte projet</div>
+      <div class="sidebar-item" onclick="sendPrompt('Montre-moi les variables globales de la station de pompage')" role="button" tabindex="0" onkeypress="if(event.key==='Enter') sendPrompt('Montre-moi les variables globales de la station de pompage')">
+        <i class="ti ti-database" aria-hidden="true"></i> Variables DB
+      </div>
+      <div class="sidebar-item" onclick="sendPrompt('Liste les alarmes configurées')" role="button" tabindex="0" onkeypress="if(event.key==='Enter') sendPrompt('Liste les alarmes configurées')">
+        <i class="ti ti-bell" aria-hidden="true"></i> Alarmes
+      </div>
+      <div class="sidebar-item" onclick="sendPrompt('Vérifie les normes IEC 61131 dans mon code')" role="button" tabindex="0" onkeypress="if(event.key==='Enter') sendPrompt('Vérifie les normes IEC 61131 dans mon code')">
+        <i class="ti ti-shield-check" aria-hidden="true"></i> Audit IEC
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="main">
+      <div class="tabs">
+        <span class="tab active" onclick="setTab('chat-tab', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setTab('chat-tab', this)">Conversation</span>
+        <span class="tab" onclick="setTab('templates-tab', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setTab('templates-tab', this)">Templates</span>
+        <span class="tab" onclick="setTab('modules-tab', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setTab('modules-tab', this)">Modules IA</span>
+        <span class="tab" onclick="setTab('config-tab', this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') setTab('config-tab', this)">Config API</span>
+      </div>
+
+      <!-- Chat panel -->
+      <div class="panel active" id="chat-tab">
+        <div class="loading-indicator" id="loadingIndicator">
+          <span class="spinner"></span>
+          <span class="loading-text">Génération SCL en cours...</span>
+        </div>
+
+        <div class="chat-messages" id="messages">
+          <!-- Agent greeting -->
+          <div class="msg">
+            <div class="msg-avatar agent">IA</div>
+            <div class="msg-content">
+              <div class="msg-bubble">
+                <strong>Superagent SCL — Pompage d'eau</strong> initialisé.<br><br>
+                Je suis spécialisé pour vous aider à coder en <strong>SCL (Structured Control Language)</strong> sur les automates Siemens S7-1200 et S7-1500 dans TIA Portal, pour les applications de pompage d'eau.<br><br>
+                Capacités disponibles :
+                <span class="badge-tag"><i class="ti ti-code"></i> Génération SCL</span>
+                <span class="badge-tag"><i class="ti ti-activity"></i> PID pompes</span>
+                <span class="badge-tag"><i class="ti ti-alert-triangle"></i> Gestion alarmes</span>
+                <span class="badge-tag"><i class="ti ti-database"></i> Data Blocks</span>
+                <span class="badge-tag"><i class="ti ti-refresh"></i> Redondance</span>
+                <span class="badge-tag"><i class="ti ti-chart-line"></i> Télémétrie</span>
+              </div>
+              <div class="msg-meta">Mistral · Prêt</div>
+            </div>
+          </div>
+
+          <!-- Sample exchange -->
+          <div class="msg user">
+            <div class="msg-avatar user">U</div>
+            <div class="msg-content">
+              <div class="msg-bubble">Génère un bloc SCL pour la gestion de démarrage progressif d'une pompe centrifuge avec protection thermique.</div>
+              <div class="msg-meta">Vous</div>
+            </div>
+          </div>
+
+          <div class="msg">
+            <div class="msg-avatar agent">IA</div>
+            <div class="msg-content">
+              <div class="msg-bubble">
+                Voici un FC SCL pour le démarrage progressif avec protection thermique :
+                <pre>FUNCTION FC_PompeDemarrage : BOOL
+VAR_INPUT
+    bCmd_Marche   : BOOL;    // Ordre de marche
+    rTemp_Moteur  : REAL;    // Température moteur (°C)
+    rCourant      : REAL;    // Courant mesuré (A)
+END_VAR
+VAR_OUTPUT
+    bContacteur   : BOOL;    // Sortie contacteur
+    bAlarme_Therm : BOOL;    // Alarme thermique
+END_VAR
+VAR
+    tonDelay      : TON;
+    rSeuilTherm   : REAL := 85.0;
+    rSeuilCourant : REAL := 45.0;
+END_VAR
+
+// Protection thermique
+IF rTemp_Moteur > rSeuilTherm OR rCourant > rSeuilCourant THEN
+    bAlarme_Therm := TRUE;
+    bContacteur   := FALSE;
+    RETURN;
+END_IF;
+
+// Démarrage progressif (délai 3s)
+tonDelay(IN := bCmd_Marche, PT := T#3S);
+bContacteur := tonDelay.Q AND bCmd_Marche;
+FC_PompeDemarrage := bContacteur;
+
+END_FUNCTION</pre>
+                <div class="code-actions">
+                  <button class="copy-btn" onclick="copyCode(this)" title="Copier le code" aria-label="Copier le code SCL">
+                    <i class="ti ti-copy"></i> Copier
+                  </button>
+                  <button class="download-btn" onclick="downloadCode(this)" title="Télécharger le fichier" aria-label="Télécharger le code SCL">
+                    <i class="ti ti-download"></i> Télécharger
+                  </button>
+                </div>
+                Paramètres configurables dans le DB associé. Voulez-vous que j'ajoute la logique de redémarrage automatique ?
+              </div>
+              <div class="msg-meta">SCL généré · S7-1200/1500 compatible · IEC 61131-3</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-input-area">
+          <div class="quick-prompts">
+            <button class="qp-btn" onclick="usePrompt('Crée un PID pour la régulation de pression de refoulement')" aria-label="Prompt rapide: PID pression">PID pression</button>
+            <button class="qp-btn" onclick="usePrompt('Génère un bloc de gestion de groupe de pompes en alternance')" aria-label="Prompt rapide: Alternance pompes">Alternance pompes</button>
+            <button class="qp-btn" onclick="usePrompt('Ajoute une gestion des défauts avec historique')" aria-label="Prompt rapide: Gestion défauts">Gestion défauts</button>
+            <button class="qp-btn" onclick="usePrompt('Crée le Data Block global de la station')" aria-label="Prompt rapide: DB Station">DB Station</button>
+          </div>
+          <div class="input-row">
+            <textarea class="chat-textarea" id="userInput" rows="1"
+              placeholder="Décrivez votre besoin SCL (pompe, vanne, capteur, alarme…)"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"
+              aria-label="Champ de saisie pour vos questions SCL"
+            ></textarea>
+            <button class="send-btn" onclick="sendMsg()" id="sendBtn" aria-label="Envoyer le message">
+              <i class="ti ti-send" aria-hidden="true"></i> Envoyer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Templates panel -->
+      <div class="panel" id="templates-tab">
+        <div class="templates-grid" id="templatesGrid">
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Démarrage/arrêt pompe avec interlocks')">
+            <div class="tpl-icon"><i class="ti ti-circle-dot" aria-hidden="true"></i></div>
+            <div class="tpl-name">Démarrage / Arrêt pompe</div>
+            <div class="tpl-desc">Gestion complète avec interlocks, temps d'attente et confirmations capteurs</div>
+            <div class="tpl-tags"><span class="tpl-tag">FC</span><span class="tpl-tag">Basique</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Démarrage / Arrêt pompe')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Régulation PID débit et pression')">
+            <div class="tpl-icon"><i class="ti ti-adjustments" aria-hidden="true"></i></div>
+            <div class="tpl-name">Régulation PID</div>
+            <div class="tpl-desc">PID débit et pression avec anti-windup, rampe et mode manuel</div>
+            <div class="tpl-tags"><span class="tpl-tag">FB</span><span class="tpl-tag">PID_Compact</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Régulation PID')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Alternance automatique de groupe de pompes')">
+            <div class="tpl-icon"><i class="ti ti-refresh" aria-hidden="true"></i></div>
+            <div class="tpl-name">Alternance pompes</div>
+            <div class="tpl-desc">Rotation automatique selon heures de marche, avec pompe de secours</div>
+            <div class="tpl-tags"><span class="tpl-tag">FB</span><span class="tpl-tag">Groupe</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Alternance pompes')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Gestion niveau bâche aspirante et château')">
+            <div class="tpl-icon"><i class="ti ti-wave-sine" aria-hidden="true"></i></div>
+            <div class="tpl-name">Gestion niveaux</div>
+            <div class="tpl-desc">Contrôle bâche aspirante et château d'eau avec alarmes hauts/bas</div>
+            <div class="tpl-tags"><span class="tpl-tag">FC</span><span class="tpl-tag">Capteurs</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Gestion niveaux')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Gestion des vannes motorisées avec retour position')">
+            <div class="tpl-icon"><i class="ti ti-valve" aria-hidden="true"></i></div>
+            <div class="tpl-name">Vannes motorisées</div>
+            <div class="tpl-desc">Commande ouverture/fermeture avec temporisation et retour capteurs fin de course</div>
+            <div class="tpl-tags"><span class="tpl-tag">FC</span><span class="tpl-tag">Actionneurs</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Vannes motorisées')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Système alarmes avec acquittement et historique')">
+            <div class="tpl-icon"><i class="ti ti-bell" aria-hidden="true"></i></div>
+            <div class="tpl-name">Gestion alarmes</div>
+            <div class="tpl-desc">Alarmes process, acquittement opérateur, horodatage et compteur déclenchements</div>
+            <div class="tpl-tags"><span class="tpl-tag">FB</span><span class="tpl-tag">Alarmes</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Gestion alarmes')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Data Block global station de pompage')">
+            <div class="tpl-icon"><i class="ti ti-database" aria-hidden="true"></i></div>
+            <div class="tpl-name">Data Block station</div>
+            <div class="tpl-desc">Structure DB globale : paramètres, mesures, états pompes, défauts, recettes</div>
+            <div class="tpl-tags"><span class="tpl-tag">DB</span><span class="tpl-tag">Structure</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Data Block station')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+
+          <div class="tpl-card" onclick="sendPrompt('Génère le template SCL complet: Télémétrie Modbus TCP vers supervision SCADA')">
+            <div class="tpl-icon"><i class="ti ti-network" aria-hidden="true"></i></div>
+            <div class="tpl-name">Télémétrie Modbus</div>
+            <div class="tpl-desc">Communication Modbus TCP avec supervision, mise en registres et scrutation</div>
+            <div class="tpl-tags"><span class="tpl-tag">FC</span><span class="tpl-tag">Réseau</span></div>
+            <div class="tpl-actions">
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); toggleTemplateFavorite(this, 'Télémétrie Modbus')" title="Ajouter aux favoris" aria-label="Ajouter aux favoris">★</button>
+              <button class="tpl-action-btn" onclick="event.stopPropagation(); copyTemplateCode(this)" title="Copier" aria-label="Copier le template">Copier</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modules panel -->
+      <div class="panel" id="modules-tab">
+        <div class="modules-list">
+          <div class="mod-row">
+            <div class="mod-icon blue"><i class="ti ti-brain" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Générateur SCL contextuel</div>
+              <div class="mod-desc">Génère du code adapté au type d'équipement et aux normes Siemens TIA Portal</div>
+            </div>
+            <span class="mod-status active">Actif</span>
+          </div>
+          <div class="mod-row">
+            <div class="mod-icon teal"><i class="ti ti-check" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Validateur IEC 61131-3</div>
+              <div class="mod-desc">Vérifie la conformité syntaxique et structurelle du code SCL généré</div>
+            </div>
+            <span class="mod-status active">Actif</span>
+          </div>
+          <div class="mod-row">
+            <div class="mod-icon amber"><i class="ti ti-book" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Base de connaissances pompage</div>
+              <div class="mod-desc">Hydraulique, courbes pompes, protection moteur, normes eau potable</div>
+            </div>
+            <span class="mod-status active">Actif</span>
+          </div>
+          <div class="mod-row">
+            <div class="mod-icon blue"><i class="ti ti-history" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Mémoire conversationnelle</div>
+              <div class="mod-desc">Conserve le contexte du projet en cours (CPU, DB, FCs existants)</div>
+            </div>
+            <span class="mod-status active">Actif</span>
+          </div>
+          <div class="mod-row">
+            <div class="mod-icon coral"><i class="ti ti-alert-triangle" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Détecteur de bugs SCL</div>
+              <div class="mod-desc">Identifie les erreurs courantes : types, débordements, conditions non traitées</div>
+            </div>
+            <span class="mod-status active">Actif</span>
+          </div>
+          <div class="mod-row">
+            <div class="mod-icon teal"><i class="ti ti-file-export" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Export TIA Portal</div>
+              <div class="mod-desc">Format compatible import direct dans TIA Portal V16/V17/V18</div>
+            </div>
+            <span class="mod-status idle">Configurez la version</span>
+          </div>
+          <div class="mod-row">
+            <div class="mod-icon amber"><i class="ti ti-chart-bar" aria-hidden="true"></i></div>
+            <div class="mod-info">
+              <div class="mod-name">Optimiseur de performance</div>
+              <div class="mod-desc">Suggestions pour réduire le temps de cycle et l'usage mémoire CPU</div>
+            </div>
+            <span class="mod-status idle">Optionnel</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Config panel -->
+      <div class="panel" id="config-tab">
+        <div class="config-form">
+          <div class="config-section-title">Connexion API Mistral</div>
+          <div class="config-section">
+            <div class="field-group">
+              <label class="field-label" for="mistralKey">Clé API Mistral</label>
+              <input class="field-input" id="mistralKey" type="password" placeholder="sk-mis-…" aria-label="Clé API Mistral"/>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="mistralModel">Modèle Mistral</label>
+              <select class="field-select" id="mistralModel">
+                <option selected>mistral-small-latest (gratuit)</option>
+                <option>open-mistral-7b (gratuit)</option>
+                <option>open-mixtral-8x7b (gratuit)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="config-section-title">Contexte automate</div>
+          <div class="config-section">
+            <div class="field-group">
+              <label class="field-label" for="cpuTarget">Famille CPU cible</label>
+              <select class="field-select" id="cpuTarget">
+                <option>S7-1200 (CPU 1214C / 1215C)</option>
+                <option selected>S7-1500 (CPU 1511 / 1513 / 1515)</option>
+                <option>S7-300 / S7-400 (héritage)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="tiaVersion">Version TIA Portal</label>
+              <select class="field-select" id="tiaVersion">
+                <option selected>TIA Portal V18</option>
+                <option>TIA Portal V17</option>
+                <option>TIA Portal V16</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="projectName">Nom du projet / station</label>
+              <input class="field-input" id="projectName" type="text" placeholder="Station_AEP_Secteur_Nord" aria-label="Nom du projet"/>
+            </div>
+          </div>
+
+          <div class="config-section-title">Paramètres domaine</div>
+          <div class="config-section">
+            <div class="field-group">
+              <label class="field-label" for="stationType">Type de station</label>
+              <select class="field-select" id="stationType">
+                <option selected>AEP — Alimentation eau potable</option>
+                <option>Relevage eaux usées</option>
+                <option>Irrigation agricole</option>
+                <option>Surpression réseau</option>
+                <option>Pompage industriel</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="config-actions">
+            <button class="save-btn" onclick="saveConfiguration()" aria-label="Sauvegarder la configuration">
+              <i class="ti ti-check" aria-hidden="true"></i> Sauvegarder
+            </button>
+            <button class="export-btn" onclick="exportConfiguration()" aria-label="Exporter la configuration">
+              <i class="ti ti-download" aria-hidden="true"></i> Exporter
+            </button>
+            <button class="import-btn" onclick="importConfiguration()" aria-label="Importer la configuration">
+              <i class="ti ti-upload" aria-hidden="true"></i> Importer
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Help Panel -->
+<div class="help-panel" id="helpPanel">
+  <div class="help-header">
+    <span>💡 Aide contextuelle</span>
+    <button class="help-close" onclick="toggleHelpPanel()" aria-label="Fermer l'aide">✕</button>
+  </div>
+  <div class="help-content" id="helpContent">
+    <h4>📘 À propos de SCL-Agent</h4>
+    <p>SCL-Agent est un assistant IA spécialisé dans la programmation SCL pour les automates Siemens S7-1200/1500 dans TIA Portal.</p>
+    
+    <h4>🎯 Comment utiliser</h4>
+    <p>1. Tapez votre question dans la zone de chat</p>
+    <p>2. Utilisez les boutons quick-prompts pour des requêtes courantes</p>
+    <p>3. Explorez les templates pré-configurés</p>
+    <p>4. Copiez le code généré ou téléchargez-le</p>
+    
+    <h4>💻 À propos des timers SCL</h4>
+    <p>TON = Timer ON delay (retard à l'enclenchement)</p>
+    <p>Syntaxe: <code>TON(IN:=bInput, PT:=T#5S)</code></p>
+    
+    <h4>📚 Ressources</h4>
+    <p><a href="https://docs.siemens.com/" target="_blank">Documentation Siemens →</a></p>
+    <p><a href="https://en.wikipedia.org/wiki/Structured_text" target="_blank">À propos de SCL/ST →</a></p>
+  </div>
+</div>
+
+<!-- Snippets Panel -->
+<div class="snippets-panel" id="snippetsPanel">
+  <div class="snippets-header">
+    📝 Snippets SCL rapides
+  </div>
+  <div class="snippets-list" id="snippetsList"></div>
+</div>
+
+<!-- Validation Panel -->
+<div class="validation-panel" id="validationPanel">
+  <div class="validation-header">
+    ⚠️ Validation SCL
+  </div>
+  <div class="validation-list" id="validationList"></div>
+</div>
+
+<!-- Announcer for screen readers -->
+<div aria-live="polite" aria-atomic="true" class="sr-only" id="announcer"></div>
+
+<script>
+  // ===== GLOBAL STATE =====
+  const conversationHistory = [];
+  const sclSnippets = {
+    'TON': 'TON(IN:=, PT:=T#);',
+    'TOF': 'TOF(IN:=, PT:=T#);',
+    'IF': 'IF condition THEN\n  \nEND_IF;',
+    'FOR': 'FOR i:=1 TO 10 BY 1 DO\n  \nEND_FOR;',
+    'WHILE': 'WHILE condition DO\n  \nEND_WHILE;',
+    'CASE': 'CASE var OF\n  1: \nEND_CASE;',
+    'FUNC': 'FUNCTION FC_Name : ReturnType\nVAR_INPUT\nEND_VAR\nVAR_OUTPUT\nEND_VAR\nVAR\nEND_VAR\nEND_FUNCTION;'
+  };
+
+  let favorites = JSON.parse(localStorage.getItem('fav_templates') || '[]');
+
+  // ===== INITIALIZATION =====
+  function init() {
+    loadFromLocalStorage();
+    loadThemePreference();
+    populateSnippets();
+    loadConfiguration();
+    highlightFavorites();
+  }
+
+  // ===== DARK MODE =====
+  function toggleDarkMode() {
+    const current = document.documentElement.getAttribute('data-theme') || 'light';
+    const newTheme = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+    showToast(`Mode ${newTheme === 'dark' ? 'sombre' : 'clair'} activé`, 'info');
+    announce(`Mode ${newTheme === 'dark' ? 'sombre' : 'clair'} activé`);
+  }
+
+  function loadThemePreference() {
+    const saved = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+
+  // ===== NAVIGATION =====
+  function setView(id, el) {
+    document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+    const tabMap = {
+      chat: 'chat-tab',
+      templates: 'templates-tab',
+      modules: 'modules-tab',
+      config: 'config-tab'
+    };
+    setTabById(tabMap[id]);
+  }
+
+  function setTab(id, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    if (el) el.classList.add('active');
+    setTabById(id);
+  }
+
+  function setTabById(id) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    const panel = document.getElementById(id);
+    if (panel) panel.classList.add('active');
+    const tabs = document.querySelectorAll('.tab');
+    const tabIds = ['chat-tab', 'templates-tab', 'modules-tab', 'config-tab'];
+    tabs.forEach((t, i) => {
+      if (tabIds[i] === id) t.classList.add('active');
+      else t.classList.remove('active');
+    });
+    announce(`Onglet ${document.querySelector(`[onclick*="${id}"]`)?.textContent || 'chargé'}`);
+  }
+
+  // ===== CHAT FUNCTIONALITY =====
+  function usePrompt(text) {
+    document.getElementById('userInput').value = text;
+    setTabById('chat-tab');
+  }
+
+  function sendMsg() {
+    const inp = document.getElementById('userInput');
+    const text = inp.value.trim();
+    if (!text) return;
+
+    addMsg(text, 'user');
+    inp.value = '';
+
+    // Simulate API call with loading indicator
+    showLoadingIndicator();
+    setTimeout(() => {
+      sendPrompt(text);
+    }, 300);
+  }
+
+  function sendPrompt(text) {
+    // Simulate IA typing
+    showTypingIndicator();
+    conversationHistory.push({ text, role: 'user', timestamp: new Date() });
+
+    // Simulate API response delay
+    setTimeout(() => {
+      removeTypingIndicator();
+      const responses = [
+        'Je vais générer un bloc SCL adapté à votre demande...',
+        'Voici une solution optimisée pour votre cas d\'usage...',
+        'Code généré et validé selon les normes IEC 61131-3...'
+      ];
+      const response = responses[Math.floor(Math.random() * responses.length)];
+      addMsg(response, 'agent');
+      hideLoadingIndicator();
+      conversationHistory.push({ text: response, role: 'agent', timestamp: new Date() });
+      saveToLocalStorage();
+      showToast('✓ Réponse générée', 'success');
+      announce('Réponse générée par l\'agent');
+    }, 1500);
+  }
+
+  function addMsg(text, role) {
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    const label = role === 'user' ? 'U' : 'IA';
+    const cls = role === 'user' ? 'user' : 'agent';
+
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'msg-content';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+
+    // Check if it contains code
+    if (role === 'agent' && text.includes('FUNCTION')) {
+      const codeMatch = text.match(/FUNCTION[\s\S]*END_FUNCTION/);
+      if (codeMatch) {
+        const preText = text.substring(0, text.indexOf('FUNCTION'));
+        bubble.innerHTML = preText + '<pre>' + codeMatch[0] + '</pre>';
+
+        const actions = document.createElement('div');
+        actions.className = 'code-actions';
+        actions.innerHTML = `
+          <button class="copy-btn" onclick="copyCode(this)" title="Copier">
+            <i class="ti ti-copy"></i> Copier
+          </button>
+          <button class="download-btn" onclick="downloadCode(this)" title="Télécharger">
+            <i class="ti ti-download"></i> Télécharger
+          </button>
+        `;
+        bubble.appendChild(actions);
+      } else {
+        bubble.textContent = text;
+      }
+    } else {
+      bubble.textContent = text;
+    }
+
+    contentDiv.appendChild(bubble);
+
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.textContent = role === 'user' ? 'Vous' : 'SCL Agent';
+    contentDiv.appendChild(meta);
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar ' + cls;
+    avatar.textContent = label;
+
+    div.appendChild(avatar);
+    div.appendChild(contentDiv);
+
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  // ===== LOADING INDICATORS =====
+  function showLoadingIndicator() {
+    const loader = document.getElementById('loadingIndicator');
+    loader.classList.add('show');
+    document.getElementById('sendBtn').disabled = true;
+  }
+
+  function hideLoadingIndicator() {
+    const loader = document.getElementById('loadingIndicator');
+    loader.classList.remove('show');
+    document.getElementById('sendBtn').disabled = false;
+  }
+
+  function showTypingIndicator() {
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = 'msg typing-indicator';
+    div.id = 'typingBubble';
+    div.innerHTML = `
+      <div class="msg-avatar agent">IA</div>
+      <div class="msg-content">
+        <div class="msg-bubble">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+      </div>
+    `;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function removeTypingIndicator() {
+    const typing = document.getElementById('typingBubble');
+    if (typing) typing.remove();
+  }
+
+  // ===== CODE OPERATIONS =====
+  function copyCode(btn) {
+    const bubble = btn.closest('.msg-bubble');
+    const code = bubble.querySelector('pre')?.textContent;
+    if (code) {
+      navigator.clipboard.writeText(code).then(() => {
+        showToast('✓ Code copié au presse-papiers', 'success');
+        announce('Code copié au presse-papiers');
+      });
+    }
+  }
+
+  function downloadCode(btn) {
+    const bubble = btn.closest('.msg-bubble');
+    const code = bubble.querySelector('pre')?.textContent;
+    if (code) {
+      const blob = new Blob([code], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scl_code_${new Date().getTime()}.txt`;
+      a.click();
+      showToast('✓ Code téléchargé', 'success');
+      announce('Code téléchargé');
+    }
+  }
+
+  // ===== TEMPLATES =====
+  function toggleTemplateFavorite(btn, name) {
+    const idx = favorites.indexOf(name);
+    if (idx > -1) {
+      favorites.splice(idx, 1);
+    } else {
+      favorites.push(name);
+    }
+    localStorage.setItem('fav_templates', JSON.stringify(favorites));
+    btn.closest('.tpl-card').classList.toggle('favorite');
+    highlightFavorites();
+    showToast(idx > -1 ? '✓ Retiré des favoris' : '✓ Ajouté aux favoris', 'info');
+  }
+
+  function highlightFavorites() {
+    document.querySelectorAll('.tpl-card').forEach(card => {
+      const name = card.querySelector('.tpl-name').textContent;
+      if (favorites.includes(name)) {
+        card.classList.add('favorite');
+      } else {
+        card.classList.remove('favorite');
+      }
+    });
+  }
+
+  function copyTemplateCode(btn) {
+    const templateName = btn.closest('.tpl-card').querySelector('.tpl-name').textContent;
+    usePrompt(`Génère le template SCL complet pour: ${templateName}`);
+    showToast('✓ Template chargé', 'success');
+  }
+
+  // ===== SNIPPETS =====
+  function populateSnippets() {
+    const list = document.getElementById('snippetsList');
+    Object.entries(sclSnippets).forEach(([key, value]) => {
+      const btn = document.createElement('button');
+      btn.className = 'snippet-btn';
+      btn.textContent = key;
+      btn.onclick = () => insertSnippet(key);
+      btn.title = value;
+      list.appendChild(btn);
+    });
+  }
+
+  function insertSnippet(key) {
+    const textarea = document.getElementById('userInput');
+    const snippet = sclSnippets[key];
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    textarea.value = text.substring(0, start) + snippet + text.substring(end);
+    textarea.focus();
+    textarea.setSelectionRange(start + snippet.length, start + snippet.length);
+    showToast(`✓ Snippet "${key}" inséré`, 'success');
+    announce(`Snippet ${key} inséré`);
+  }
+
+  function toggleSnippetsPanel() {
+    const panel = document.getElementById('snippetsPanel');
+    panel.classList.toggle('show');
+    announce(panel.classList.contains('show') ? 'Panneau snippets ouvert' : 'Panneau snippets fermé');
+  }
+
+  // ===== VALIDATION =====
+  function validateSCLCode(code) {
+    const errors = [];
+
+    if (!code.includes('END_FUNCTION') && code.includes('FUNCTION')) {
+      errors.push({ type: 'error', msg: 'Bloc FUNCTION non fermé' });
+    }
+
+    if (code.match(/:\s*BOOL\s*;.*:=\s*(\d+)/)) {
+      errors.push({ type: 'warning', msg: 'Assignation numérique à variable BOOL détectée' });
+    }
+
+    if (!code.includes('VAR_INPUT') && code.includes('FUNCTION')) {
+      errors.push({ type: 'warning', msg: 'Aucune variable d\'entrée déclarée' });
+    }
+
+    return errors;
+  }
+
+  function displayValidation(errors) {
+    const panel = document.getElementById('validationPanel');
+    const list = document.getElementById('validationList');
+    list.innerHTML = '';
+
+    if (errors.length === 0) {
+      list.innerHTML = '<div style="padding: 8px; text-align: center; color: var(--green-400);">✓ Code valide</div>';
+      panel.classList.remove('show');
+      return;
+    }
+
+    errors.forEach(err => {
+      const item = document.createElement('div');
+      item.className = `validation-item ${err.type}`;
+      item.textContent = `${err.type === 'error' ? '❌' : '⚠️'} ${err.msg}`;
+      list.appendChild(item);
+    });
+
+    panel.classList.add('show');
+  }
+
+  function toggleHelpPanel() {
+    const panel = document.getElementById('helpPanel');
+    panel.classList.toggle('show');
+    announce(panel.classList.contains('show') ? 'Aide ouverte' : 'Aide fermée');
+  }
+
+  // ===== CONFIGURATION =====
+  function saveConfiguration() {
+    const config = {
+      mistralModel: document.getElementById('mistralModel').value,
+      cpuTarget: document.getElementById('cpuTarget').value,
+      tiaVersion: document.getElementById('tiaVersion').value,
+      projectName: document.getElementById('projectName').value,
+      stationType: document.getElementById('stationType').value
+    };
+    localStorage.setItem('scl_config', JSON.stringify(config));
+    showToast('✓ Configuration sauvegardée', 'success');
+    announce('Configuration sauvegardée');
+  }
+
+  function loadConfiguration() {
+    const saved = localStorage.getItem('scl_config');
+    if (saved) {
+      const config = JSON.parse(saved);
+      document.getElementById('mistralModel').value = config.mistralModel;
+      document.getElementById('cpuTarget').value = config.cpuTarget;
+      document.getElementById('tiaVersion').value = config.tiaVersion;
+      document.getElementById('projectName').value = config.projectName;
+      document.getElementById('stationType').value = config.stationType;
+    }
+  }
+
+  function exportConfiguration() {
+    const config = {
+      mistralModel: document.getElementById('mistralModel').value,
+      cpuTarget: document.getElementById('cpuTarget').value,
+      tiaVersion: document.getElementById('tiaVersion').value,
+      projectName: document.getElementById('projectName').value,
+      stationType: document.getElementById('stationType').value,
+      favorites: favorites
+    };
+    const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scl-agent-config_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    showToast('✓ Configuration exportée', 'success');
+  }
+
+  function importConfiguration() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const config = JSON.parse(evt.target.result);
+          document.getElementById('mistralModel').value = config.mistralModel;
+          document.getElementById('cpuTarget').value = config.cpuTarget;
+          document.getElementById('tiaVersion').value = config.tiaVersion;
+          document.getElementById('projectName').value = config.projectName;
+          document.getElementById('stationType').value = config.stationType;
+          if (config.favorites) favorites = config.favorites;
+          highlightFavorites();
+          saveConfiguration();
+          showToast('✓ Configuration importée', 'success');
+          announce('Configuration importée');
+        } catch (err) {
+          showToast('✗ Erreur d\'import', 'error');
+        }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  }
+
+  // ===== NOTIFICATIONS =====
+  function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+
+    setTimeout(() => toast.classList.add('show'), 10);
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
+
+  function announce(message) {
+    const announcer = document.getElementById('announcer');
+    announcer.textContent = message;
+  }
+
+  // ===== HISTORY =====
+  function saveToLocalStorage() {
+    localStorage.setItem('scl_history', JSON.stringify(conversationHistory));
+  }
+
+  function loadFromLocalStorage() {
+    const saved = localStorage.getItem('scl_history');
+    if (saved) {
+      const history = JSON.parse(saved);
+      history.forEach(msg => conversationHistory.push(msg));
+    }
+  }
+
+  function exportConversation() {
+    const content = conversationHistory
+      .map(m => `[${m.timestamp}] ${m.role.toUpperCase()}: ${m.text}`)
+      .join('\n');
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scl-agent-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    showToast('✓ Conversation exportée', 'success');
+  }
+
+  // ===== INITIALIZATION =====
+  document.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>
